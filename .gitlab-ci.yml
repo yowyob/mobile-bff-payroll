@@ -1,0 +1,15 @@
+# Chaîne de déploiement yowyob : chaque poussée sur main construit l'image et la déploie
+# sur le serveur de développement (payroll.yowyob.com/payroll-api). La production n'est jamais automatique.
+include:
+  - project: 'stsafack/yowyob-deploy-agent'
+    ref: main
+    file: '/ci/modele-service.yml'
+
+variables:
+  SERVICE: mobile-bff-payroll
+  DOSSIER_DEV: /home/gi/mobile-bff-payroll
+  CONTENEUR: mobile-bff-payroll
+  # Route publique /payroll-api (préfixe retiré par Traefik) ; /api/health est ouvert sans jeton.
+  SONDE_DEV: https://payroll.yowyob.com/payroll-api/api/health
+  SERVICE_COMPOSE: mobile-bff-payroll
+  PUBLICATION: "non"
