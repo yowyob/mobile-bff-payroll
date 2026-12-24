@@ -1,0 +1,58 @@
+# BFF de l'application mobile, servi sous https://${DOMAINE}/payroll-api (préfixe retiré par Traefik).
+# Noyau : adresse interne du serveur ; identifiant, clé et secret de session dans .env
+# (KERNEL_CLIENT_ID, KERNEL_API_KEY, SESSION_SECRET). Aucun compte utilisateur ni d'administration.
+services:
+  mobile-bff-payroll:
+    image: "${APP_IMAGE:?APP_IMAGE requis, écrite par le pipeline}"
+    container_name: mobile-bff-payroll
+    pull_policy: always
+    restart: unless-stopped
+    env_file: [.env]
+    environment:
+      NODE_ENV: production
+      HOST: "0.0.0.0"
+      PORT: "4001"
+      KERNEL_BASE_URL: "http://kernel-core-kernel-layer-1:8080"
+      REDIS_HOST: "mobile-bff-payroll-redis"
+      REDIS_PORT: "6379"
+    depends_on:
+      mobile-bff-payroll-redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4001/api/health >/dev/null 2>&1 || exit 1"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    logging: { driver: "json-file", options: { max-size: "20m", max-file: "5" } }
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=yowyob"
+      - "traefik.http.routers.bff-payroll.rule=Host(`${DOMAINE:?DOMAINE requis dans .env}`) && PathPrefix(`/payroll-api`)"
+      - "traefik.http.routers.bff-payroll.entrypoints=websecure"
+      - "traefik.http.routers.bff-payroll.tls=true"
+      - "traefik.http.routers.bff-payroll.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.bff-payroll.priority=100"
+      - "traefik.http.middlewares.bff-payroll-strip.stripprefix.prefixes=/payroll-api"
+      - "traefik.http.routers.bff-payroll.middlewares=bff-payroll-strip"
+      - "traefik.http.services.bff-payroll.loadbalancer.server.port=4001"
+    networks: [yowyob, interne]
+
+  mobile-bff-payroll-redis:
+    image: redis:8.6.2-alpine
+    container_name: mobile-bff-payroll-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: [mobile-bff-payroll-redis-data:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    networks: [interne]
+
+volumes:
+  mobile-bff-payroll-redis-data:
+
+networks:
+  yowyob: { external: true, name: yowyob }
+  interne: { name: mobile-bff-payroll-interne }
