@@ -5,7 +5,6 @@ services:
   mobile-bff-payroll:
     image: "${APP_IMAGE:?APP_IMAGE requis, écrite par le pipeline}"
     container_name: mobile-bff-payroll
-    pull_policy: always
     restart: unless-stopped
     env_file: [.env]
     environment:
